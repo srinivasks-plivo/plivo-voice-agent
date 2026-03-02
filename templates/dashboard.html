@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plivo Voice Agent Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e1e4e8; min-height: 100vh; }
+
+        .header { background: #161b22; border-bottom: 1px solid #30363d; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .header h1 span { color: #58a6ff; }
+        .status-dot { width: 8px; height: 8px; background: #3fb950; border-radius: 50%; display: inline-block; margin-right: 8px; }
+
+        /* Tabs */
+        .tabs { background: #161b22; border-bottom: 1px solid #30363d; padding: 0 24px; display: flex; gap: 0; }
+        .tab { padding: 12px 20px; font-size: 13px; font-weight: 500; color: #8b949e; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .tab:hover { color: #e1e4e8; }
+        .tab.active { color: #58a6ff; border-bottom-color: #58a6ff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .card h2 { font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #8b949e; margin-bottom: 16px; }
+
+        /* Forms */
+        .call-form { display: flex; gap: 12px; align-items: flex-end; }
+        .form-group { flex: 1; }
+        .form-group label { display: block; font-size: 12px; color: #8b949e; margin-bottom: 6px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e1e4e8; font-size: 14px; outline: none; font-family: inherit; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: #58a6ff; }
+        .form-group textarea { resize: vertical; min-height: 200px; line-height: 1.5; }
+        .form-group input[type="range"] { padding: 0; }
+        .btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.2s; }
+        .btn-call { background: #238636; color: #fff; }
+        .btn-call:hover { background: #2ea043; }
+        .btn-call:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+        .btn-save { background: #1f6feb; color: #fff; }
+        .btn-save:hover { background: #388bfd; }
+        .btn-save:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+
+        /* Stats */
+        .stats { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+        .stat { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px 20px; flex: 1; min-width: 120px; text-align: center; }
+        .stat .value { font-size: 28px; font-weight: 700; }
+        .stat .label { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+        .stat.inbound .value { color: #58a6ff; }
+        .stat.outbound .value { color: #d2a8ff; }
+        .stat.latency .value { color: #3fb950; }
+        .stat.total .value { color: #e1e4e8; }
+        .stat.min .value { color: #3fb950; }
+        .stat.max .value { color: #f85149; }
+        .stat.p95 .value { color: #d29922; }
+
+        /* Table */
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #8b949e; padding: 8px 12px; border-bottom: 1px solid #30363d; }
+        td { padding: 10px 12px; border-bottom: 1px solid #21262d; font-size: 13px; }
+        tr:hover { background: #1c2128; }
+
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+        .badge-inbound { background: #0d2137; color: #58a6ff; }
+        .badge-outbound { background: #1f1735; color: #d2a8ff; }
+        .badge-initiated { background: #0d2137; color: #58a6ff; }
+        .badge-ringing { background: #2a1f00; color: #d29922; }
+        .badge-answered { background: #0b2e13; color: #3fb950; }
+        .badge-completed { background: #1c2128; color: #8b949e; }
+        .badge-failed { background: #2d0a0a; color: #f85149; }
+
+        .latency { font-family: 'SF Mono', Monaco, monospace; font-size: 12px; }
+        .latency-good { color: #3fb950; }
+        .latency-ok { color: #d29922; }
+        .latency-bad { color: #f85149; }
+
+        .empty { text-align: center; color: #484f58; padding: 40px; }
+
+        /* Chart */
+        .chart-container { position: relative; height: 200px; margin-top: 12px; border: 1px solid #21262d; border-radius: 6px; padding: 12px; overflow: hidden; }
+        .chart-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+        .chart-label { font-size: 11px; color: #8b949e; width: 70px; text-align: right; flex-shrink: 0; }
+        .chart-bar { height: 22px; border-radius: 3px; min-width: 2px; transition: width 0.3s; display: flex; align-items: center; padding-left: 8px; font-size: 10px; font-weight: 600; }
+        .chart-bar.inbound { background: #1f3d5c; color: #58a6ff; }
+        .chart-bar.outbound { background: #2d1f4e; color: #d2a8ff; }
+        .chart-bar.answered { background: #0b2e13; color: #3fb950; }
+        .chart-bar.failed { background: #2d0a0a; color: #f85149; }
+        .chart-bar.initiated { background: #0d2137; color: #58a6ff; }
+        .chart-bar.completed { background: #1c2128; color: #8b949e; }
+
+        /* Latency chart */
+        .latency-chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 8px 0; }
+        .lat-bar { flex: 1; min-width: 4px; max-width: 20px; border-radius: 2px 2px 0 0; transition: height 0.3s; cursor: pointer; position: relative; }
+        .lat-bar:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #30363d; color: #e1e4e8; padding: 4px 8px; border-radius: 4px; font-size: 11px; white-space: nowrap; }
+
+        /* Agent config */
+        .config-row { display: flex; gap: 16px; margin-bottom: 16px; }
+        .config-row .form-group { flex: 1; }
+        .temp-display { font-family: 'SF Mono', Monaco, monospace; color: #58a6ff; font-size: 14px; min-width: 30px; text-align: center; }
+        .temp-row { display: flex; align-items: center; gap: 12px; }
+        .voice-current { font-size: 12px; color: #58a6ff; margin-top: 4px; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 20px; right: 20px; padding: 12px 20px; border-radius: 6px; font-size: 13px; display: none; z-index: 100; }
+        .toast-success { background: #0b2e13; color: #3fb950; border: 1px solid #238636; }
+        .toast-error { background: #2d0a0a; color: #f85149; border: 1px solid #da3633; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><span class="status-dot"></span>Plivo <span>Voice Agent</span></h1>
+        <span style="font-size: 12px; color: #8b949e;" id="refresh-timer">Auto-refresh: 5s</span>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('calls')">Calls</div>
+        <div class="tab" onclick="switchTab('analytics')">Analytics</div>
+        <div class="tab" onclick="switchTab('agent')">Agent Config</div>
+    </div>
+
+    <!-- Tab: Calls -->
+    <div class="tab-content active" id="tab-calls">
+        <div class="container">
+            <div class="card">
+                <h2>Make Outbound Call</h2>
+                <div class="call-form">
+                    <div class="form-group">
+                        <label>Phone Number (E.164)</label>
+                        <input type="tel" id="phone" placeholder="+15551234567" />
+                    </div>
+                    <button class="btn btn-call" id="call-btn" onclick="makeCall()">Call</button>
+                </div>
+            </div>
+
+            <div class="stats">
+                <div class="stat total"><div class="value" id="stat-total">0</div><div class="label">Total</div></div>
+                <div class="stat inbound"><div class="value" id="stat-inbound">0</div><div class="label">Inbound</div></div>
+                <div class="stat outbound"><div class="value" id="stat-outbound">0</div><div class="label">Outbound</div></div>
+                <div class="stat latency"><div class="value" id="stat-avg-latency">-</div><div class="label">Avg Latency</div></div>
+            </div>
+
+            <div class="card">
+                <h2>Call Log</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Direction</th>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Status</th>
+                            <th>Latency</th>
+                            <th>Time</th>
+                            <th>Call ID</th>
+                        </tr>
+                    </thead>
+                    <tbody id="call-log"></tbody>
+                </table>
+                <div class="empty" id="empty-msg">No calls yet. Make an outbound call or wait for an inbound one.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab: Analytics -->
+    <div class="tab-content" id="tab-analytics">
+        <div class="container">
+            <div class="stats">
+                <div class="stat total"><div class="value" id="a-total">0</div><div class="label">Total Calls</div></div>
+                <div class="stat inbound"><div class="value" id="a-inbound">0</div><div class="label">Inbound</div></div>
+                <div class="stat outbound"><div class="value" id="a-outbound">0</div><div class="label">Outbound</div></div>
+                <div class="stat latency"><div class="value" id="a-avg">-</div><div class="label">Avg Latency</div></div>
+                <div class="stat min"><div class="value" id="a-min">-</div><div class="label">Min Latency</div></div>
+                <div class="stat max"><div class="value" id="a-max">-</div><div class="label">Max Latency</div></div>
+                <div class="stat p95"><div class="value" id="a-p95">-</div><div class="label">P95 Latency</div></div>
+            </div>
+
+            <div class="card">
+                <h2>Call Direction Breakdown</h2>
+                <div id="direction-chart"></div>
+            </div>
+
+            <div class="card">
+                <h2>Status Breakdown</h2>
+                <div id="status-chart"></div>
+            </div>
+
+            <div class="card">
+                <h2>Latency Over Time (ms)</h2>
+                <div class="latency-chart" id="latency-chart"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab: Agent Config -->
+    <div class="tab-content" id="tab-agent">
+        <div class="container">
+            <div class="card">
+                <h2>Voice Settings</h2>
+                <div class="config-row">
+                    <div class="form-group">
+                        <label>Voice</label>
+                        <select id="agent-voice"><option value="">Loading voices...</option></select>
+                        <div class="voice-current" id="current-voice"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Temperature</label>
+                        <div class="temp-row">
+                            <input type="range" id="agent-temp" min="0" max="1" step="0.1" value="0.4" oninput="document.getElementById('temp-val').textContent=this.value" />
+                            <span class="temp-display" id="temp-val">0.4</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>System Prompt</h2>
+                <div class="form-group">
+                    <textarea id="agent-prompt" placeholder="Enter the system prompt for the voice agent..."></textarea>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:12px; justify-content:flex-end;">
+                <button class="btn btn-save" id="save-btn" onclick="saveAgentConfig()">Save & Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let countdown = 5;
+
+        // --- Tabs ---
+        function switchTab(name) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelector(`.tab-content#tab-${name}`).classList.add('active');
+            event.target.classList.add('active');
+            if (name === 'analytics') fetchAnalytics();
+            if (name === 'agent') loadAgentConfig();
+        }
+
+        // --- Toast ---
+        function showToast(msg, type) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'toast toast-' + type;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        // --- Helpers ---
+        function latencyClass(ms) {
+            if (ms < 500) return 'latency-good';
+            if (ms < 1000) return 'latency-ok';
+            return 'latency-bad';
+        }
+        function statusBadge(status) {
+            const s = (status || 'unknown').toLowerCase();
+            const cls = ['initiated', 'ringing', 'answered', 'completed', 'failed'].includes(s) ? s : 'initiated';
+            return `<span class="badge badge-${cls}">${status}</span>`;
+        }
+        function formatTime(iso) {
+            return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        function shortId(id) { return id ? id.substring(0, 8) + '...' : '-'; }
+        function fmtMs(v) { return v != null ? v + 'ms' : '-'; }
+
+        // --- Calls Tab ---
+        async function fetchCalls() {
+            try {
+                const r = await fetch('/api/calls-log');
+                const calls = await r.json();
+                const tbody = document.getElementById('call-log');
+                const empty = document.getElementById('empty-msg');
+
+                if (calls.length === 0) { empty.style.display = 'block'; tbody.innerHTML = ''; return; }
+                empty.style.display = 'none';
+
+                let inbound = 0, outbound = 0, totalLat = 0, latCount = 0;
+                tbody.innerHTML = calls.map(c => {
+                    if (c.direction === 'inbound') inbound++; else outbound++;
+                    if (c.ultravox_latency_ms) { totalLat += c.ultravox_latency_ms; latCount++; }
+                    const latStr = c.ultravox_latency_ms
+                        ? `<span class="latency ${latencyClass(c.ultravox_latency_ms)}">${c.ultravox_latency_ms}ms</span>`
+                        : '<span style="color:#484f58">-</span>';
+                    return `<tr>
+                        <td><span class="badge badge-${c.direction}">${c.direction}</span></td>
+                        <td>${c.from || '-'}</td>
+                        <td>${c.to || '-'}</td>
+                        <td>${statusBadge(c.status)}</td>
+                        <td>${latStr}</td>
+                        <td>${formatTime(c.timestamp)}</td>
+                        <td style="font-family:monospace;color:#8b949e;font-size:11px">${shortId(c.call_id)}</td>
+                    </tr>`;
+                }).join('');
+
+                document.getElementById('stat-total').textContent = calls.length;
+                document.getElementById('stat-inbound').textContent = inbound;
+                document.getElementById('stat-outbound').textContent = outbound;
+                document.getElementById('stat-avg-latency').textContent = latCount > 0 ? Math.round(totalLat / latCount) + 'ms' : '-';
+            } catch (e) { console.error('Failed to fetch calls:', e); }
+        }
+
+        async function makeCall() {
+            const phone = document.getElementById('phone').value.trim();
+            if (!phone) { showToast('Enter a phone number', 'error'); return; }
+            const btn = document.getElementById('call-btn');
+            btn.disabled = true; btn.textContent = 'Calling...';
+            try {
+                const r = await fetch('/outbound-call', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ to: phone })
+                });
+                const data = await r.json();
+                if (r.ok) { showToast(`Call initiated (${data.latency_ms}ms)`, 'success'); fetchCalls(); }
+                else showToast('Failed: ' + (data.detail || 'Unknown error'), 'error');
+            } catch (e) { showToast('Network error', 'error'); }
+            finally { btn.disabled = false; btn.textContent = 'Call'; }
+        }
+        document.getElementById('phone').addEventListener('keydown', e => { if (e.key === 'Enter') makeCall(); });
+
+        // --- Analytics Tab ---
+        function renderBar(label, value, maxVal, cls) {
+            const pct = maxVal > 0 ? (value / maxVal * 100) : 0;
+            return `<div class="chart-bar-row">
+                <span class="chart-label">${label}</span>
+                <div class="chart-bar ${cls}" style="width:${Math.max(pct, 2)}%">${value}</div>
+            </div>`;
+        }
+
+        async function fetchAnalytics() {
+            try {
+                const r = await fetch('/api/analytics');
+                const a = await r.json();
+
+                document.getElementById('a-total').textContent = a.total_calls;
+                document.getElementById('a-inbound').textContent = a.inbound;
+                document.getElementById('a-outbound').textContent = a.outbound;
+                document.getElementById('a-avg').textContent = fmtMs(a.avg_latency_ms);
+                document.getElementById('a-min').textContent = fmtMs(a.min_latency_ms);
+                document.getElementById('a-max').textContent = fmtMs(a.max_latency_ms);
+                document.getElementById('a-p95').textContent = fmtMs(a.p95_latency_ms);
+
+                // Direction chart
+                const dirMax = Math.max(a.inbound, a.outbound, 1);
+                document.getElementById('direction-chart').innerHTML =
+                    renderBar('Inbound', a.inbound, dirMax, 'inbound') +
+                    renderBar('Outbound', a.outbound, dirMax, 'outbound');
+
+                // Status chart
+                const statuses = a.status_breakdown || {};
+                const statusMax = Math.max(...Object.values(statuses), 1);
+                document.getElementById('status-chart').innerHTML =
+                    Object.entries(statuses).map(([s, v]) =>
+                        renderBar(s, v, statusMax, s.toLowerCase())
+                    ).join('');
+
+                // Latency chart
+                const hist = a.latency_history || [];
+                if (hist.length > 0) {
+                    const maxLat = Math.max(...hist.map(h => h.latency));
+                    document.getElementById('latency-chart').innerHTML = hist.map(h => {
+                        const pct = (h.latency / maxLat * 100);
+                        const cls = h.latency < 500 ? 'latency-good' : h.latency < 1000 ? 'latency-ok' : 'latency-bad';
+                        const bg = h.latency < 500 ? '#238636' : h.latency < 1000 ? '#9e6a03' : '#da3633';
+                        return `<div class="lat-bar" style="height:${Math.max(pct, 3)}%;background:${bg}" data-tip="${h.latency}ms | ${h.direction} | ${formatTime(h.timestamp)}"></div>`;
+                    }).join('');
+                } else {
+                    document.getElementById('latency-chart').innerHTML = '<div class="empty">No latency data yet</div>';
+                }
+            } catch (e) { console.error('Failed to fetch analytics:', e); }
+        }
+
+        // --- Agent Config Tab ---
+        let voicesLoaded = false;
+
+        async function loadAgentConfig() {
+            try {
+                // Load voices dropdown (once)
+                if (!voicesLoaded) {
+                    const vr = await fetch('/api/voices');
+                    const voices = await vr.json();
+                    const sel = document.getElementById('agent-voice');
+                    sel.innerHTML = voices.map(v =>
+                        `<option value="${v.name}">${v.name}${v.description ? ' — ' + v.description : ''}</option>`
+                    ).join('');
+                    voicesLoaded = true;
+                }
+
+                // Load current config
+                const r = await fetch('/api/agent-config');
+                const cfg = await r.json();
+
+                document.getElementById('agent-voice').value = cfg.voice || '';
+                document.getElementById('current-voice').textContent = 'Current: ' + (cfg.voice || 'default');
+                document.getElementById('agent-prompt').value = cfg.system_prompt || '';
+                document.getElementById('agent-temp').value = cfg.temperature || 0.4;
+                document.getElementById('temp-val').textContent = cfg.temperature || 0.4;
+            } catch (e) {
+                console.error('Failed to load agent config:', e);
+                showToast('Failed to load agent config', 'error');
+            }
+        }
+
+        async function saveAgentConfig() {
+            const btn = document.getElementById('save-btn');
+            btn.disabled = true; btn.textContent = 'Saving...';
+            try {
+                const body = {
+                    voice: document.getElementById('agent-voice').value,
+                    system_prompt: document.getElementById('agent-prompt').value,
+                    temperature: parseFloat(document.getElementById('agent-temp').value),
+                };
+                const r = await fetch('/api/agent-config', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                if (r.ok) {
+                    const cfg = await r.json();
+                    document.getElementById('current-voice').textContent = 'Current: ' + (cfg.voice || 'default');
+                    showToast('Agent config saved and applied!', 'success');
+                } else {
+                    const err = await r.json();
+                    showToast('Failed: ' + (err.detail || 'Unknown error'), 'error');
+                }
+            } catch (e) { showToast('Network error', 'error'); }
+            finally { btn.disabled = false; btn.textContent = 'Save & Apply'; }
+        }
+
+        // --- Auto-refresh ---
+        fetchCalls();
+        setInterval(() => {
+            countdown--;
+            if (countdown <= 0) {
+                fetchCalls();
+                if (document.getElementById('tab-analytics').classList.contains('active')) fetchAnalytics();
+                countdown = 5;
+            }
+            document.getElementById('refresh-timer').textContent = `Auto-refresh: ${countdown}s`;
+        }, 1000);
+    </script>
+</body>
+</html>
