@@ -136,12 +136,11 @@ async def health():
 async def outbound_call(req: OutboundCallRequest):
     """Trigger an outbound call. Ultravox creates the Plivo call automatically."""
     try:
-        t0 = time.perf_counter()
         result = await ultravox.create_outbound_call(
             to_number=req.to,
             system_prompt=req.system_prompt,
         )
-        ultravox_ms = (time.perf_counter() - t0) * 1000
+        ultravox_ms = result.pop("_api_latency_ms", 0)
         print(f">>> Outbound call Ultravox API latency: {ultravox_ms:.1f}ms", flush=True)
 
         call_id = result.get("callId", "unknown")
@@ -191,9 +190,8 @@ async def inbound_call(request: Request):
 
     try:
         print(">>> Creating Ultravox call...", flush=True)
-        t0 = time.perf_counter()
         result = await ultravox.create_inbound_call()
-        ultravox_ms = (time.perf_counter() - t0) * 1000
+        ultravox_ms = result.pop("_api_latency_ms", 0)
         print(f">>> Ultravox API latency: {ultravox_ms:.1f}ms", flush=True)
         print(f">>> Ultravox callId: {result.get('callId')}", flush=True)
         join_url = result.get("joinUrl")

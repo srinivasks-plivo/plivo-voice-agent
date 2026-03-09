@@ -1,4 +1,5 @@
 import logging
+import time
 import httpx
 from config import Settings
 
@@ -52,16 +53,19 @@ class UltravoxService:
         return self.agent_id
 
     async def create_inbound_call(self) -> dict:
-        """Create an Ultravox call for an inbound Plivo call via the agent. Returns joinUrl."""
+        """Create an Ultravox call for an inbound Plivo call via the agent. Returns joinUrl and latency."""
         agent_id = await self.ensure_agent()
         payload = {
             "medium": {"plivo": {}},
         }
+        t0 = time.perf_counter()
         response = await self.client.post(
             f"/api/agents/{agent_id}/calls", json=payload
         )
         response.raise_for_status()
+        api_latency_ms = (time.perf_counter() - t0) * 1000
         result = response.json()
+        result["_api_latency_ms"] = api_latency_ms
         logger.info(f"Created inbound call: {result.get('callId')}")
         logger.debug(f"Ultravox response: {result}")
         return result
@@ -81,11 +85,14 @@ class UltravoxService:
                 }
             },
         }
+        t0 = time.perf_counter()
         response = await self.client.post(
             f"/api/agents/{agent_id}/calls", json=payload
         )
         response.raise_for_status()
+        api_latency_ms = (time.perf_counter() - t0) * 1000
         result = response.json()
+        result["_api_latency_ms"] = api_latency_ms
         logger.info(f"Created outbound call: {result.get('callId')}")
         return result
 
